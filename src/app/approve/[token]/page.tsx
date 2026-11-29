@@ -105,13 +105,12 @@ export default async function PublicApprovalPage({ params }: Props) {
   const pending = (contents ?? [])
     .filter(c => c.status === 'sent_to_client' && (c.type !== 'story' || c.requires_client_approval))
     .sort((a, b) => whenKey(a).localeCompare(whenKey(b)))
-  // Aprovados: pega os 10 mais recentes (para não sobrecarregar o mobile) e
-  // mostra esses 10 também em ordem cronológica, do mais cedo para o mais tarde
+  // Aprovados: os 10 mais recentes (para não sobrecarregar o mobile), do mais
+  // recente para o mais antigo (dia e depois horário)
   const approved = (contents ?? [])
     .filter(c => (c.status === 'approved_by_client' || c.status === 'published') && c.type !== 'story')
     .sort((a, b) => whenKey(b).localeCompare(whenKey(a)))
     .slice(0, 10)
-    .sort((a, b) => whenKey(a).localeCompare(whenKey(b)))
 
   const initials = client.name.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase()
 
