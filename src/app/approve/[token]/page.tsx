@@ -141,7 +141,7 @@ export default async function PublicApprovalPage({ params }: Props) {
             {pending.length > 0 && (
               <div className="px-4 py-3 border-b border-zinc-800">
                 <p className="text-zinc-400 text-sm">
-                  <span className="text-white font-medium">{pending.length}</span> publicação{pending.length > 1 ? 'ões' : ''} aguardando sua aprovação
+                  <span className="text-white font-medium">{pending.length}</span> publicaç{pending.length > 1 ? 'ões' : 'ão'} aguardando sua aprovação
                 </p>
               </div>
             )}
@@ -286,7 +286,7 @@ export default async function PublicApprovalPage({ params }: Props) {
                 <div className="px-4 py-3 border-b border-zinc-800 border-t mt-4">
                   <p className="text-zinc-400 text-sm flex items-center gap-2">
                     <span className="text-green-400">✓</span>
-                    <span><span className="text-white font-medium">{approved.length}</span> publicação{approved.length > 1 ? 'ões' : ''} aprovada{approved.length > 1 ? 's' : ''}</span>
+                    <span><span className="text-white font-medium">{approved.length}</span> publicaç{approved.length > 1 ? 'ões' : 'ão'} aprovada{approved.length > 1 ? 's' : ''}</span>
                   </p>
                 </div>
 

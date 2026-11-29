@@ -89,7 +89,7 @@ export default function PortalResumo({ cur, prev, curLabel, prevLabel, upcoming,
           className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 hover:bg-amber-500/15 transition-colors"
         >
           <span className="text-amber-200 text-sm font-medium">
-            Você tem {pendingApprovals} publicação{pendingApprovals > 1 ? 'ões' : ''} aguardando aprovação
+            Você tem {pendingApprovals} publicaç{pendingApprovals > 1 ? 'ões' : 'ão'} aguardando aprovação
           </span>
           <span className="text-amber-300 text-sm font-semibold shrink-0">Revisar →</span>
         </Link>
