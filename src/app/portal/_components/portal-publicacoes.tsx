@@ -144,21 +144,26 @@ function ContentCard({ c }: { c: Content }) {
                 disabled={slide === mediaUrls.length - 1}
                 className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center disabled:opacity-30 hover:bg-black/80 transition-colors"
               >›</button>
-              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
-                {mediaUrls.map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setSlide(i)}
-                    className={`rounded-full transition-all ${i === slide ? 'w-4 h-1.5 bg-white' : 'w-1.5 h-1.5 bg-white/40'}`}
-                  />
-                ))}
-              </div>
             </>
           )}
         </div>
       ) : (
         <div className="w-full bg-slate-900 flex items-center justify-center" style={{ aspectRatio: '4/5' }}>
           <span className="text-slate-600 text-sm">Sem mídia</span>
+        </div>
+      )}
+
+      {/* Dots — abaixo da mídia para não cobrir o rodapé da arte */}
+      {currentUrl && mediaUrls.length > 1 && (
+        <div className="flex justify-center gap-1 pt-3">
+          {mediaUrls.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => setSlide(i)}
+              aria-label={`Ir para o slide ${i + 1}`}
+              className={`rounded-full transition-all ${i === slide ? 'w-4 h-1.5 bg-white' : 'w-1.5 h-1.5 bg-white/40'}`}
+            />
+          ))}
         </div>
       )}
 
