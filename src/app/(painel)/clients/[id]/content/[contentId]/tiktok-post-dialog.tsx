@@ -69,7 +69,8 @@ export function TikTokPostDialog({
   const [duration, setDuration] = useState<number | null>(null)
 
   const [posting, setPosting] = useState(false)
-  const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null)
+  const [result, setResult] = useState<{ ok: boolean; msg: string; draft?: boolean } | null>(null)
+  const [copied, setCopied] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
 
   // Dados da conta: consultados toda vez que a tela abre (exigência do TikTok)
@@ -90,6 +91,7 @@ export function TikTokPostDialog({
   const tooLong = !!(info?.maxVideoSeconds && duration && duration > info.maxVideoSeconds)
   const commercialInvalid = disclose && !yourBrand && !branded
   const privateWithBranded = privacy === 'SELF_ONLY' && branded
+  const canDraft = !!info && !tooLong && !posting && !result?.ok
   const canPost = !!info && !!privacy && !tooLong && !commercialInvalid && !privateWithBranded && !posting && !result?.ok
 
   const label = useMemo(() => {
@@ -99,7 +101,7 @@ export function TikTokPostDialog({
     return null
   }, [disclose, branded, yourBrand])
 
-  const post = async () => {
+  const post = async (mode: 'direct' | 'draft' = 'direct') => {
     setPosting(true)
     setResult(null)
     try {
@@ -107,6 +109,7 @@ export function TikTokPostDialog({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          mode,
           title,
           privacy_level: privacy,
           disable_comment: !comment,
@@ -119,7 +122,10 @@ export function TikTokPostDialog({
       if (!res.ok || !data.ok) throw new Error(data.error ?? 'Não foi possível publicar no TikTok.')
       setResult({
         ok: true,
-        msg: data.concluido
+        draft: !!data.rascunho,
+        msg: data.rascunho
+          ? 'Enviado para os rascunhos do TikTok. Abra o app do TikTok no celular (conta da Sua Mídia), toque na notificação ou em "Caixa de entrada", cole a legenda e publique como "Todos".'
+          : data.concluido
           ? 'Publicado. Pode levar alguns minutos para aparecer no seu perfil.'
           : `Enviado ao TikTok (${data.status}). Pode levar alguns minutos para ser processado e aparecer no seu perfil.`,
       })
@@ -297,13 +303,34 @@ export function TikTokPostDialog({
                   {result.msg}
                 </p>
               )}
+              {result?.ok && result.draft && (
+                <button
+                  type="button"
+                  onClick={async () => { try { await navigator.clipboard.writeText(title); setCopied(true) } catch { /* sem permissão da área de transferência */ } }}
+                  className="rounded-full border border-white/15 px-4 py-1.5 text-xs text-slate-200 hover:bg-white/5"
+                >
+                  {copied ? '✓ Legenda copiada' : 'Copiar legenda'}
+                </button>
+              )}
 
-              <div className="flex justify-end gap-3 pt-1">
+              <p className="text-[11px] text-slate-500">
+                Se a publicação direta ainda não estiver liberada pelo TikTok, use &quot;Enviar como rascunho&quot;: o vídeo vai para o app do TikTok e você publica por lá.
+              </p>
+
+              <div className="flex flex-wrap justify-end gap-3 pt-1">
                 <button onClick={onClose} className="rounded-full border border-white/15 px-5 py-2 text-sm text-slate-300 hover:bg-white/5">
                   {result?.ok ? 'Fechar' : 'Cancelar'}
                 </button>
                 <button
-                  onClick={post}
+                  onClick={() => post('draft')}
+                  disabled={!canDraft}
+                  title="O vídeo vai para a caixa de entrada do app do TikTok e você publica por lá"
+                  className="rounded-full border border-cyan-400/40 px-5 py-2 text-sm text-cyan-200 hover:bg-cyan-400/10 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Enviar como rascunho
+                </button>
+                <button
+                  onClick={() => post('direct')}
                   disabled={!canPost}
                   className="flex items-center gap-2 rounded-full px-6 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
                   style={{ background: 'linear-gradient(to right, #25f4ee, #fe2c55)' }}

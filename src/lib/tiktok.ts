@@ -9,7 +9,9 @@ import { createServiceClient } from '@/lib/supabase/server'
 export const TIKTOK_AUTHORIZE_URL = 'https://www.tiktok.com/v2/auth/authorize/'
 const TOKEN_URL = 'https://open.tiktokapis.com/v2/oauth/token/'
 export const TIKTOK_API = 'https://open.tiktokapis.com/v2'
-export const TIKTOK_SCOPES = 'user.info.basic,video.publish'
+// video.upload: envio como rascunho (o app só tem Direct Post liberado para conta
+// privada até passar na auditoria do Direct Post).
+export const TIKTOK_SCOPES = 'user.info.basic,video.publish,video.upload'
 
 export function tiktokRedirectUri(): string {
   // Domínio oficial do sistema. Precisa ser idêntico ao Redirect URI cadastrado

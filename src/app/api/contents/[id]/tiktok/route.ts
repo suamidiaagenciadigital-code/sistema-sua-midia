@@ -27,11 +27,11 @@ function fail(contentId: string, message: string, status = 502) {
 // Mensagens em português para os erros mais comuns do TikTok
 function explain(code: string | undefined, message: string | undefined): string {
   if (code === 'unaudited_client_can_only_post_to_private_accounts') {
-    return 'O app do TikTok ainda não foi auditado: só publica em conta privada. Deixe a conta do TikTok como privada para testar, ou peça a auditoria do app.'
+    return 'O TikTok ainda não liberou a publicação direta deste app (falta a auditoria do Direct Post). Use "Enviar como rascunho" e publique pelo app do TikTok.'
   }
   if (code === 'spam_risk_too_many_posts') return 'O TikTok limitou os envios de hoje (muitos posts). Tente amanhã.'
   if (code === 'access_token_invalid' || code === 'scope_not_authorized') {
-    return 'A conexão com o TikTok não tem permissão para publicar. Conecte de novo em Integrações.'
+    return 'A conexão com o TikTok não tem esta permissão. Conecte de novo em Integrações (Conectar TikTok) e tente outra vez.'
   }
   return message ? `TikTok: ${message}` : `TikTok: erro ${code ?? 'desconhecido'}`
 }
@@ -46,6 +46,7 @@ export async function POST(
   // Escolhas feitas na tela de postagem (exigência do TikTok: a pessoa decide
   // título, visibilidade, interações e divulgação comercial antes de enviar).
   const body = await req.json().catch(() => ({})) as {
+    mode?: 'direct' | 'draft'
     title?: string
     privacy_level?: string
     disable_comment?: boolean
@@ -53,6 +54,7 @@ export async function POST(
     disable_stitch?: boolean
     commercial?: { enabled?: boolean; your_brand?: boolean; branded_content?: boolean }
   }
+  const draft = body.mode === 'draft'
   const yourBrand = !!(body.commercial?.enabled && body.commercial.your_brand)
   const brandedContent = !!(body.commercial?.enabled && body.commercial.branded_content)
   if (body.commercial?.enabled && !yourBrand && !brandedContent) {
@@ -82,8 +84,8 @@ export async function POST(
     return fail(contentId, 'O TikTok só recebe vídeo por aqui (imagens ainda não).', 400)
   }
 
-  // 1) Que tipos de visibilidade esta conta aceita?
-  const creator = await tiktokPost('/post/publish/creator_info/query/', token, {})
+  // 1) Que tipos de visibilidade esta conta aceita? (rascunho não escolhe visibilidade)
+  const creator = draft ? null : await tiktokPost('/post/publish/creator_info/query/', token, {})
   if (creator?.error?.code && creator.error.code !== 'ok') {
     return fail(contentId, explain(creator.error.code, creator.error.message))
   }
@@ -94,13 +96,13 @@ export async function POST(
   const audited = process.env.TIKTOK_AUDITED === 'true'
   const requested = body.privacy_level
   const privacy = requested ?? 'SELF_ONLY'
-  if (requested && options.length && !options.includes(requested)) {
+  if (!draft && requested && options.length && !options.includes(requested)) {
     return fail(contentId, 'Essa visibilidade não está disponível para esta conta do TikTok.', 400)
   }
-  if (!audited && privacy !== 'SELF_ONLY') {
+  if (!draft && !audited && privacy !== 'SELF_ONLY') {
     return fail(contentId, 'O app do TikTok ainda não foi auditado: por enquanto só dá para publicar como "Somente eu".', 400)
   }
-  if (brandedContent && privacy === 'SELF_ONLY') {
+  if (!draft && brandedContent && privacy === 'SELF_ONLY') {
     return fail(contentId, 'Conteúdo de marca não pode ser "Somente eu". Escolha outra visibilidade.', 400)
   }
 
@@ -116,18 +118,23 @@ export async function POST(
 
   // 3) Inicia o envio
   const title = (body.title ?? content.caption ?? content.title ?? '').toString().slice(0, 2200)
-  const init = await tiktokPost('/post/publish/video/init/', token, {
-    post_info: {
-      title,
-      privacy_level: privacy,
-      disable_duet: !!body.disable_duet,
-      disable_stitch: !!body.disable_stitch,
-      disable_comment: !!body.disable_comment,
-      brand_organic_toggle: yourBrand,
-      brand_content_toggle: brandedContent,
-    },
-    source_info: { source: 'FILE_UPLOAD', video_size: size, chunk_size: chunkSize, total_chunk_count: totalChunks },
-  })
+  // Rascunho: vai para a caixa de entrada do app do TikTok; título, visibilidade
+  // e interações são definidos pela pessoa ao publicar no próprio app.
+  const sourceInfo = { source: 'FILE_UPLOAD', video_size: size, chunk_size: chunkSize, total_chunk_count: totalChunks }
+  const init = draft
+    ? await tiktokPost('/post/publish/inbox/video/init/', token, { source_info: sourceInfo })
+    : await tiktokPost('/post/publish/video/init/', token, {
+        post_info: {
+          title,
+          privacy_level: privacy,
+          disable_duet: !!body.disable_duet,
+          disable_stitch: !!body.disable_stitch,
+          disable_comment: !!body.disable_comment,
+          brand_organic_toggle: yourBrand,
+          brand_content_toggle: brandedContent,
+        },
+        source_info: sourceInfo,
+      })
   const publishId: string | undefined = init?.data?.publish_id
   const uploadUrl: string | undefined = init?.data?.upload_url
   if (!publishId || !uploadUrl) {
@@ -161,7 +168,7 @@ export async function POST(
     await new Promise((r) => setTimeout(r, 5000))
     const st = await tiktokPost('/post/publish/status/fetch/', token, { publish_id: publishId })
     status = st?.data?.status ?? status
-    if (status === 'PUBLISH_COMPLETE' || status === 'FAILED') {
+    if (status === 'PUBLISH_COMPLETE' || status === 'SEND_TO_USER_INBOX' || status === 'FAILED') {
       failReason = st?.data?.fail_reason
       break
     }
@@ -173,8 +180,9 @@ export async function POST(
   return NextResponse.json({
     ok: true,
     status,
-    privacy,
+    privacy: draft ? null : privacy,
     publish_id: publishId,
-    concluido: status === 'PUBLISH_COMPLETE',
+    rascunho: draft,
+    concluido: status === 'PUBLISH_COMPLETE' || status === 'SEND_TO_USER_INBOX',
   })
 }
