@@ -8,7 +8,8 @@ import { Loader2, X } from 'lucide-react'
 // vídeo, deixa escolher título, visibilidade (sem valor padrão), interações
 // (todas desmarcadas), divulgação de conteúdo comercial, mostra a prévia e o
 // texto de consentimento, e só envia depois do clique em "Post".
-// Textos em inglês de propósito: é o que o TikTok revisa.
+// Textos em português (a auditoria do TikTok já foi aprovada); os nomes
+// oficiais (Music Usage Confirmation, Branded Content Policy) ficam como links.
 
 interface CreatorInfo {
   ok: boolean
@@ -23,10 +24,10 @@ interface CreatorInfo {
 }
 
 const PRIVACY_LABEL: Record<string, string> = {
-  PUBLIC_TO_EVERYONE: 'Everyone',
-  MUTUAL_FOLLOW_FRIENDS: 'Friends',
-  FOLLOWER_OF_CREATOR: 'Followers',
-  SELF_ONLY: 'Only me',
+  PUBLIC_TO_EVERYONE: 'Todos',
+  MUTUAL_FOLLOW_FRIENDS: 'Amigos',
+  FOLLOWER_OF_CREATOR: 'Seguidores',
+  SELF_ONLY: 'Somente eu',
 }
 
 const MUSIC_URL = 'https://www.tiktok.com/legal/page/global/music-usage-confirmation/en'
@@ -79,9 +80,9 @@ export function TikTokPostDialog({
       .then((d) => {
         if (!alive) return
         if (d.ok) setInfo(d)
-        else setLoadError(d.error ?? 'Could not load the TikTok account.')
+        else setLoadError(d.error ?? 'Não foi possível carregar a conta do TikTok.')
       })
-      .catch(() => alive && setLoadError('Could not load the TikTok account.'))
+      .catch(() => alive && setLoadError('Não foi possível carregar a conta do TikTok.'))
     return () => { alive = false }
   }, [clientId])
 
@@ -93,8 +94,8 @@ export function TikTokPostDialog({
 
   const label = useMemo(() => {
     if (!disclose) return null
-    if (branded) return "Your video will be labeled as 'Paid partnership'"
-    if (yourBrand) return "Your video will be labeled as 'Promotional content'"
+    if (branded) return "Seu vídeo será rotulado como 'Parceria paga'"
+    if (yourBrand) return "Seu vídeo será rotulado como 'Conteúdo promocional'"
     return null
   }, [disclose, branded, yourBrand])
 
@@ -115,15 +116,15 @@ export function TikTokPostDialog({
         }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.ok) throw new Error(data.error ?? 'Could not post to TikTok.')
+      if (!res.ok || !data.ok) throw new Error(data.error ?? 'Não foi possível publicar no TikTok.')
       setResult({
         ok: true,
         msg: data.concluido
-          ? 'Posted. It can take a few minutes to show on your profile.'
-          : `Sent to TikTok (${data.status}). It may take a few minutes to be processed and appear on your profile.`,
+          ? 'Publicado. Pode levar alguns minutos para aparecer no seu perfil.'
+          : `Enviado ao TikTok (${data.status}). Pode levar alguns minutos para ser processado e aparecer no seu perfil.`,
       })
     } catch (e) {
-      setResult({ ok: false, msg: e instanceof Error ? e.message : 'Could not post to TikTok.' })
+      setResult({ ok: false, msg: e instanceof Error ? e.message : 'Não foi possível publicar no TikTok.' })
     } finally {
       setPosting(false)
     }
@@ -136,18 +137,18 @@ export function TikTokPostDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[#0f1729] text-slate-200">
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <h2 className="text-base font-semibold text-white">Post to TikTok</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-white" aria-label="Close"><X className="h-5 w-5" /></button>
+          <h2 className="text-base font-semibold text-white">Publicar no TikTok</h2>
+          <button onClick={onClose} className="text-slate-400 hover:text-white" aria-label="Fechar"><X className="h-5 w-5" /></button>
         </div>
 
         <div className="space-y-4 px-5 py-4 text-sm">
           {!info && !loadError && (
-            <p className="flex items-center gap-2 text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading your TikTok account…</p>
+            <p className="flex items-center gap-2 text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Carregando a conta do TikTok…</p>
           )}
 
           {loadError && (
             <p className="rounded-lg border border-red-500/30 bg-red-950/30 px-3 py-2 text-red-300">
-              {loadError} This account may not be able to post right now. Please try again later.
+              {loadError} Esta conta pode não conseguir publicar agora. Tente novamente mais tarde.
             </p>
           )}
 
@@ -160,7 +161,7 @@ export function TikTokPostDialog({
                   <img src={info.creator.avatar} alt="" className="h-9 w-9 rounded-full" />
                 )}
                 <div>
-                  <p className="text-xs text-slate-500">Posting to</p>
+                  <p className="text-xs text-slate-500">Publicando em</p>
                   <p className="font-semibold text-white">{info.creator.nickname || info.creator.username}</p>
                 </div>
               </div>
@@ -181,7 +182,7 @@ export function TikTokPostDialog({
                 )}
                 {tooLong && (
                   <p className="mt-1 text-xs text-red-300">
-                    This video is longer than the {info.maxVideoSeconds}s this account can post. Please use a shorter video.
+                    Este vídeo é maior que os {info.maxVideoSeconds}s que esta conta pode publicar. Use um vídeo mais curto.
                   </p>
                 )}
               </div>
@@ -189,7 +190,7 @@ export function TikTokPostDialog({
               {/* Título */}
               <div className="space-y-1">
                 <div className="flex justify-between">
-                  <label className="text-xs font-medium text-slate-400">Title</label>
+                  <label className="text-xs font-medium text-slate-400">Título</label>
                   <span className="text-[11px] text-slate-600">{title.length}/2200</span>
                 </div>
                 <textarea
@@ -202,36 +203,36 @@ export function TikTokPostDialog({
 
               {/* Visibilidade: sem valor padrão */}
               <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-400">Who can view this video</label>
+                <label className="text-xs font-medium text-slate-400">Quem pode ver este vídeo</label>
                 <select
                   value={privacy}
                   onChange={(e) => setPrivacy(e.target.value)}
                   className="w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
                 >
-                  <option value="" disabled>Select who can view this video</option>
+                  <option value="" disabled>Escolha quem pode ver este vídeo</option>
                   {info.privacyOptions.map((o) => (
-                    <option key={o} value={o} disabled={o === 'SELF_ONLY' && branded} title={o === 'SELF_ONLY' && branded ? 'Branded content visibility cannot be set to private.' : undefined}>
-                      {PRIVACY_LABEL[o] ?? o}{o === 'SELF_ONLY' && branded ? ' (not available for branded content)' : ''}
+                    <option key={o} value={o} disabled={o === 'SELF_ONLY' && branded} title={o === 'SELF_ONLY' && branded ? 'Conteúdo de marca não pode ficar como "Somente eu".' : undefined}>
+                      {PRIVACY_LABEL[o] ?? o}{o === 'SELF_ONLY' && branded ? ' (indisponível para conteúdo de marca)' : ''}
                     </option>
                   ))}
                 </select>
                 {!info.audited && (
-                  <p className="text-[11px] text-amber-300/80">This app is still in TikTok review: for now videos can only be posted as &quot;Only me&quot;.</p>
+                  <p className="text-[11px] text-amber-300/80">O app ainda está em análise no TikTok: por enquanto os vídeos só podem ser publicados como &quot;Somente eu&quot;.</p>
                 )}
               </div>
 
               {/* Interações: todas desmarcadas */}
               <div className="space-y-1">
-                <p className="text-xs font-medium text-slate-400">Allow users to</p>
+                <p className="text-xs font-medium text-slate-400">Permitir que as pessoas</p>
                 <div className="flex flex-wrap gap-4">
                   <label className={`flex items-center gap-2 ${info.commentDisabled ? off : ''}`}>
-                    <input type="checkbox" checked={comment} disabled={info.commentDisabled} onChange={(e) => setComment(e.target.checked)} className="h-4 w-4" /> Comment
+                    <input type="checkbox" checked={comment} disabled={info.commentDisabled} onChange={(e) => setComment(e.target.checked)} className="h-4 w-4" /> Comentem
                   </label>
                   <label className={`flex items-center gap-2 ${info.duetDisabled ? off : ''}`}>
-                    <input type="checkbox" checked={duet} disabled={info.duetDisabled} onChange={(e) => setDuet(e.target.checked)} className="h-4 w-4" /> Duet
+                    <input type="checkbox" checked={duet} disabled={info.duetDisabled} onChange={(e) => setDuet(e.target.checked)} className="h-4 w-4" /> Façam Dueto
                   </label>
                   <label className={`flex items-center gap-2 ${info.stitchDisabled ? off : ''}`}>
-                    <input type="checkbox" checked={stitch} disabled={info.stitchDisabled} onChange={(e) => setStitch(e.target.checked)} className="h-4 w-4" /> Stitch
+                    <input type="checkbox" checked={stitch} disabled={info.stitchDisabled} onChange={(e) => setStitch(e.target.checked)} className="h-4 w-4" /> Façam Stitch
                   </label>
                 </div>
               </div>
@@ -240,9 +241,9 @@ export function TikTokPostDialog({
               <div className={box}>
                 <label
                   className="flex items-center justify-between gap-3"
-                  title="Turn on to disclose that this video promotes goods or services in exchange for something of value. Your video could promote yourself, a third party, or both."
+                  title="Ative para informar que este vídeo promove produtos ou serviços em troca de algo de valor. O vídeo pode promover você mesmo, um terceiro ou os dois."
                 >
-                  <span className="font-medium text-white">Disclose video content</span>
+                  <span className="font-medium text-white">Divulgar conteúdo do vídeo</span>
                   <input
                     type="checkbox"
                     checked={disclose}
@@ -254,24 +255,24 @@ export function TikTokPostDialog({
                   />
                 </label>
                 <p className="mt-1 text-[11px] text-slate-500">
-                  Turn on to disclose that this video promotes goods or services in exchange for something of value. Your video could promote yourself, a third party, or both.
+                  Ative para informar que este vídeo promove produtos ou serviços em troca de algo de valor. O vídeo pode promover você mesmo, um terceiro ou os dois.
                 </p>
 
                 {disclose && (
                   <div className="mt-3 space-y-2">
                     <label className="flex items-center gap-2">
                       <input type="checkbox" checked={yourBrand} onChange={(e) => setYourBrand(e.target.checked)} className="h-4 w-4" />
-                      Your brand <span className="text-[11px] text-slate-500">(you are promoting yourself or your own business)</span>
+                      Sua marca <span className="text-[11px] text-slate-500">(você está promovendo a si mesmo ou o seu próprio negócio)</span>
                     </label>
-                    <label className={`flex items-center gap-2 ${privacy === 'SELF_ONLY' ? off : ''}`} title={privacy === 'SELF_ONLY' ? 'Branded content visibility cannot be set to private.' : undefined}>
+                    <label className={`flex items-center gap-2 ${privacy === 'SELF_ONLY' ? off : ''}`} title={privacy === 'SELF_ONLY' ? 'Conteúdo de marca não pode ficar como "Somente eu".' : undefined}>
                       <input type="checkbox" checked={branded} disabled={privacy === 'SELF_ONLY'} onChange={(e) => setBranded(e.target.checked)} className="h-4 w-4" />
-                      Branded content <span className="text-[11px] text-slate-500">(you are promoting another brand or a third party)</span>
+                      Conteúdo de marca <span className="text-[11px] text-slate-500">(você está promovendo outra marca ou um terceiro)</span>
                     </label>
                     {privacy === 'SELF_ONLY' && (
-                      <p className="text-[11px] text-amber-300/80">Branded content visibility cannot be set to private.</p>
+                      <p className="text-[11px] text-amber-300/80">Conteúdo de marca não pode ficar como &quot;Somente eu&quot;.</p>
                     )}
                     {commercialInvalid && (
-                      <p className="text-[11px] text-red-300">You need to indicate if your content promotes yourself, a third party, or both.</p>
+                      <p className="text-[11px] text-red-300">Indique se o conteúdo promove você mesmo, um terceiro ou os dois.</p>
                     )}
                     {label && <p className="text-xs text-sky-300">{label}</p>}
                   </div>
@@ -281,14 +282,14 @@ export function TikTokPostDialog({
               {/* Consentimento */}
               <p className="text-xs text-slate-400">
                 {branded ? (
-                  <>By posting, you agree to TikTok&apos;s <a href={BRANDED_URL} target="_blank" rel="noreferrer" className="text-sky-300 underline">Branded Content Policy</a> and <a href={MUSIC_URL} target="_blank" rel="noreferrer" className="text-sky-300 underline">Music Usage Confirmation</a>.</>
+                  <>Ao publicar, você concorda com a <a href={BRANDED_URL} target="_blank" rel="noreferrer" className="text-sky-300 underline">Política de Conteúdo de Marca</a> e com a <a href={MUSIC_URL} target="_blank" rel="noreferrer" className="text-sky-300 underline">Confirmação de Uso de Música</a> do TikTok.</>
                 ) : (
-                  <>By posting, you agree to TikTok&apos;s <a href={MUSIC_URL} target="_blank" rel="noreferrer" className="text-sky-300 underline">Music Usage Confirmation</a>.</>
+                  <>Ao publicar, você concorda com a <a href={MUSIC_URL} target="_blank" rel="noreferrer" className="text-sky-300 underline">Confirmação de Uso de Música</a> do TikTok.</>
                 )}
               </p>
 
               <p className="text-[11px] text-slate-500">
-                After you post, it may take a few minutes for your video to be processed and appear on your profile.
+                Depois de publicar, pode levar alguns minutos para o vídeo ser processado e aparecer no seu perfil.
               </p>
 
               {result && (
@@ -299,7 +300,7 @@ export function TikTokPostDialog({
 
               <div className="flex justify-end gap-3 pt-1">
                 <button onClick={onClose} className="rounded-full border border-white/15 px-5 py-2 text-sm text-slate-300 hover:bg-white/5">
-                  {result?.ok ? 'Close' : 'Cancel'}
+                  {result?.ok ? 'Fechar' : 'Cancelar'}
                 </button>
                 <button
                   onClick={post}
@@ -307,7 +308,7 @@ export function TikTokPostDialog({
                   className="flex items-center gap-2 rounded-full px-6 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
                   style={{ background: 'linear-gradient(to right, #25f4ee, #fe2c55)' }}
                 >
-                  {posting ? <><Loader2 className="h-4 w-4 animate-spin" /> Posting…</> : 'Post'}
+                  {posting ? <><Loader2 className="h-4 w-4 animate-spin" /> Publicando…</> : 'Publicar'}
                 </button>
               </div>
             </>
