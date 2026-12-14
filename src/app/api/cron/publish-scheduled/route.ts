@@ -134,7 +134,7 @@ async function publishDue(req: NextRequest): Promise<NextResponse> {
   // Buscar aprovados dentro dos últimos 7 dias (filtra horário no JS)
   const { data: candidates, error: dbError } = await supabase
     .from('contents')
-    .select('id, scheduled_date, scheduled_time, client_id')
+    .select('id, scheduled_date, scheduled_time, client_id, type')
     .eq('status', 'approved_by_client')
     .not('scheduled_date', 'is', null)
     .lte('scheduled_date', todayDate)
@@ -155,7 +155,7 @@ async function publishDue(req: NextRequest): Promise<NextResponse> {
   const paused = new Set((pausedClients ?? []).map((c) => c.id as string))
 
   // Filtrar os que a hora já chegou
-  const toPublish = candidates.filter((c) => {
+  const due = candidates.filter((c) => {
     if (paused.has(c.client_id as string)) return false
     if (!c.scheduled_date) return false
     if (c.scheduled_date < todayDate) return true               // data passada
@@ -164,6 +164,23 @@ async function publishDue(req: NextRequest): Promise<NextResponse> {
       return time <= currentTime                                  // hoje, hora chegou
     }
     return false
+  })
+
+  // Escalonamento: no máximo UMA publicação por cliente a cada execução do cron
+  // (15 min). Feed, reel e story da mesma conta não saem mais no mesmo segundo —
+  // isso parece robô para o Instagram. O mais antigo vai primeiro e, no mesmo
+  // horário, o story fica por último; o resto sai nas execuções seguintes.
+  due.sort((a, b) => {
+    const ka = `${a.scheduled_date} ${((a.scheduled_time as string | null) ?? '00:00').slice(0, 5)} ${a.type === 'story' ? 1 : 0}`
+    const kb = `${b.scheduled_date} ${((b.scheduled_time as string | null) ?? '00:00').slice(0, 5)} ${b.type === 'story' ? 1 : 0}`
+    return ka < kb ? -1 : ka > kb ? 1 : 0
+  })
+  const seenClients = new Set<string>()
+  const toPublish = due.filter((c) => {
+    const cid = c.client_id as string
+    if (seenClients.has(cid)) return false
+    seenClients.add(cid)
+    return true
   })
 
   if (toPublish.length === 0) {

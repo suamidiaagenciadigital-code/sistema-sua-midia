@@ -4,6 +4,7 @@ import { getMetaToken } from '@/lib/meta-token'
 import { cleanupAfterPublish } from '@/lib/cleanup-media'
 import { findExistingRehost, isCompleteImage } from '@/lib/rehost-video'
 import { adaptPostForGbp } from '@/lib/gbp-text'
+import { remoteVideoSeconds, IG_STORY_MAX_SECONDS } from '@/lib/video-duration'
 import { checkGbpVideo, createGbpPost, createGbpVideo, getGoogleAccessToken } from '@/lib/google-business'
 
 // Publicação pode demorar até 3 min aguardando processamento do vídeo no Instagram
@@ -469,6 +470,15 @@ export async function POST(
         for (const frameUrl of storyUrls) {
           const isVid = await isVideoDriveUrl(frameUrl)
           const resolved = isVid ? resolveVideoUrl(frameUrl)! : (await resolveImageForMeta(frameUrl, content.client_id, supabase))!
+          // O Instagram só aceita vídeo de story de até 60 s e responde apenas "Fatal"
+          // quando passa disso. Confere antes: poupa a chamada que falharia e dá o motivo.
+          if (isVid) {
+            const secs = await remoteVideoSeconds(resolved)
+            if (secs != null && secs > IG_STORY_MAX_SECONDS) {
+              igError = `Vídeo do story com ${Math.round(secs)} s: o Instagram só aceita até ${IG_STORY_MAX_SECONDS} s. Corte o vídeo e publique de novo.`
+              continue
+            }
+          }
           const storyParams: Record<string, string> = { media_type: 'STORIES', access_token: pageToken }
           if (isVid) storyParams.video_url = resolved
           else storyParams.image_url = resolved
