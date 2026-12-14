@@ -15,6 +15,16 @@ import { createServiceClient } from '@/lib/supabase/server'
 const RETRY_WINDOW_MS = 2 * 60 * 60 * 1000
 const MAX_PER_RUN = 5
 const RETRYING = 'Tentando novamente…'
+// No máximo 2 novas tentativas automáticas por rede (além da publicação original).
+// Muitas tentativas seguidas na mesma conta podem parecer robô para o Instagram.
+// O contador fica no próprio texto do erro, "[tentativa N]", para não exigir coluna nova.
+const MAX_RETRIES = 2
+const COUNT_RE = /\[tentativa (\d+)\]/
+
+function retriesDone(err: string | null): number {
+  const m = err?.match(COUNT_RE)
+  return m ? Number(m[1]) : 0
+}
 
 const TRANSIENT_IG = /\b2207003\b|code: -2\b|time(d)? ?out/i
 const TRANSIENT_FB = /unexpected error|please retry|try again later|temporarily|time(d)? ?out|fetch failed|ETIMEDOUT|ECONNRESET/i
@@ -52,8 +62,8 @@ export async function retryTransientFailures(now = new Date()): Promise<RetryRes
       const elapsed = now.getTime() - at
       const igErr = (c.instagram_publish_error as string | null) ?? null
       const fbErr = (c.facebook_publish_error as string | null) ?? null
-      const retryIg = !!igErr && !c.instagram_post_id && TRANSIENT_IG.test(igErr)
-      const retryFb = !!fbErr && !c.facebook_post_id && TRANSIENT_FB.test(fbErr)
+      const retryIg = !!igErr && !c.instagram_post_id && TRANSIENT_IG.test(igErr) && retriesDone(igErr) < MAX_RETRIES
+      const retryFb = !!fbErr && !c.facebook_post_id && TRANSIENT_FB.test(fbErr) && retriesDone(fbErr) < MAX_RETRIES
       return { id: c.id as string, elapsed, igErr, fbErr, retryIg, retryFb }
     })
     .filter((c) => (c.retryIg || c.retryFb) && c.elapsed >= 0 && c.elapsed <= RETRY_WINDOW_MS)
@@ -82,6 +92,24 @@ export async function retryTransientFailures(now = new Date()): Promise<RetryRes
         })
         const data = await resp.json().catch(() => ({}))
         console.log(`[retry] ${c.id}:`, JSON.stringify(data))
+        // Se ainda falhou, anota quantas tentativas já foram feitas nesta rede
+        const { data: after } = await supabase
+          .from('contents')
+          .select('instagram_publish_error, facebook_publish_error')
+          .eq('id', c.id)
+          .single()
+        const mark: Record<string, string> = {}
+        const ig = (after?.instagram_publish_error as string | null) ?? null
+        const fb = (after?.facebook_publish_error as string | null) ?? null
+        if (c.retryIg && ig && ig !== RETRYING && !COUNT_RE.test(ig)) {
+          mark.instagram_publish_error = `${ig} [tentativa ${retriesDone(c.igErr) + 1}]`
+        }
+        if (c.retryFb && fb && fb !== RETRYING && !COUNT_RE.test(fb)) {
+          mark.facebook_publish_error = `${fb} [tentativa ${retriesDone(c.fbErr) + 1}]`
+        }
+        if (Object.keys(mark).length > 0) {
+          await supabase.from('contents').update(mark).eq('id', c.id)
+        }
         out.results.push({
           id: c.id,
           ok: !!data.ok,
