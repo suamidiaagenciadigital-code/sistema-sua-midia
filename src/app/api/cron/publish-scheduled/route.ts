@@ -149,8 +149,14 @@ async function publishDue(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ ok: true, checked: 0, published: 0, autoApproved })
   }
 
+  // Clientes pausados (manualmente ou pela pausa automática quando a Meta restringe
+  // a conta) não publicam: o post fica aprovado e espera a reativação.
+  const { data: pausedClients } = await supabase.from('clients').select('id').neq('status', 'ativo')
+  const paused = new Set((pausedClients ?? []).map((c) => c.id as string))
+
   // Filtrar os que a hora já chegou
   const toPublish = candidates.filter((c) => {
+    if (paused.has(c.client_id as string)) return false
     if (!c.scheduled_date) return false
     if (c.scheduled_date < todayDate) return true               // data passada
     if (c.scheduled_date === todayDate) {

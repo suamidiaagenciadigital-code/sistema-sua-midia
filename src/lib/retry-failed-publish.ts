@@ -50,13 +50,17 @@ export async function retryTransientFailures(now = new Date()): Promise<RetryRes
 
   const { data: rows } = await supabase
     .from('contents')
-    .select('id, scheduled_date, scheduled_time, facebook_post_id, instagram_post_id, facebook_publish_error, instagram_publish_error')
+    .select('id, client_id, scheduled_date, scheduled_time, facebook_post_id, instagram_post_id, facebook_publish_error, instagram_publish_error')
     .eq('status', 'published')
     .or('facebook_publish_error.not.is.null,instagram_publish_error.not.is.null')
     .gte('scheduled_date', yesterday)
     .lte('scheduled_date', today)
 
+  const { data: pausedClients } = await supabase.from('clients').select('id').neq('status', 'ativo')
+  const paused = new Set((pausedClients ?? []).map((c) => c.id as string))
+
   const due = (rows ?? [])
+    .filter((c) => !paused.has(c.client_id as string))
     .map((c) => {
       const at = Date.parse(`${c.scheduled_date}T${((c.scheduled_time as string | null) ?? '00:00').slice(0, 5)}:00-03:00`)
       const elapsed = now.getTime() - at

@@ -597,6 +597,17 @@ export async function POST(
     gbp.error = String(e?.message ?? e)
   }
 
+  // ── Conta restringida/bloqueada pela Meta ─────────────────────────────────
+  // Se o Instagram/Facebook devolveu um erro de restrição ou de acesso, pausa o
+  // cliente: o cron para de publicar nessa conta (e de insistir) até alguém
+  // conferir e reativar em Clientes → Status. O dashboard mostra um aviso.
+  const BLOCKED = /access is restricted|checkpoint|temporarily blocked|automated behavior|suspend|OAuthException[^\n]{0,40}\b(190|368|459|464)\b|code[: ]+(190|368|459|464)\b/i
+  const blockedErr = ([igError, fbError] as (string | null)[]).find((e) => typeof e === 'string' && BLOCKED.test(e))
+  if (blockedErr) {
+    await supabase.from('clients').update({ status: 'pausado' }).eq('id', content.client_id).eq('status', 'ativo')
+    console.warn(`[publish-now] Cliente ${content.client_id} pausado: ${String(blockedErr).slice(0, 200)}`)
+  }
+
   // ── Atualizar Supabase ────────────────────────────────────────────────────
   const updateData: Record<string, unknown> = { status: 'published' }
   if (fbPostId) updateData.facebook_post_id = fbPostId

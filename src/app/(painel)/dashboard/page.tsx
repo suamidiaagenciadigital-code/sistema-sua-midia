@@ -13,6 +13,7 @@ export default async function DashboardPage() {
     { data: firstClient },
     { data: driveIssues },
     { data: publishIssues },
+    { data: pausedClients },
   ] = await Promise.all([
     supabase.from('clients').select('*', { count: 'exact', head: true }).eq('status', 'ativo'),
     supabase.from('contents').select('*', { count: 'exact', head: true }).eq('status', 'pending_my_approval'),
@@ -45,6 +46,7 @@ export default async function DashboardPage() {
       .or('facebook_publish_error.not.is.null,instagram_publish_error.not.is.null')
       .order('scheduled_date', { ascending: false })
       .limit(10),
+    supabase.from('clients').select('id, name').eq('status', 'pausado').order('name'),
   ])
 
   const metrics = [
@@ -177,6 +179,33 @@ export default async function DashboardPage() {
       )}
 
       {/* Publicações com falha parcial (saiu em uma rede, não na outra) */}
+      {!!pausedClients?.length && (
+        <div
+          className="rounded-lg p-5"
+          style={{ backgroundColor: '#131b2e', border: '1px solid rgba(245,158,11,0.4)' }}
+        >
+          <div className="flex items-center gap-2 mb-2">
+            <AlertTriangle className="h-4 w-4" style={{ color: '#f59e0b' }} />
+            <h2 className="text-sm font-semibold text-white">Clientes pausados — nada é publicado automaticamente</h2>
+          </div>
+          <p className="text-xs text-slate-400 mb-3">
+            Se o Instagram ou o Facebook restringir a conta, o sistema pausa o cliente sozinho. Confira a conta na rede e
+            reative em Clientes → Status. Os posts aprovados ficam esperando.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {pausedClients.map((c: any) => (
+              <Link
+                key={c.id}
+                href={`/clients/${c.id}`}
+                className="rounded-full px-3 py-1 text-xs font-medium text-amber-300 border border-amber-500/40 hover:bg-amber-500/10"
+              >
+                {c.name}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {!!publishIssues?.length && (
         <div
           className="rounded-lg p-5"
