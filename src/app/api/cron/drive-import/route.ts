@@ -21,6 +21,9 @@ const MESES = [
   'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO',
 ]
 
+// Por quanto tempo um JSON pulado por "arquivo não encontrado" é reavaliado
+const SKIP_RETRY_MS = 3 * 24 * 60 * 60 * 1000
+
 // Pasta de dia no formato "DD-MM"
 const DAY_FOLDER = /^(\d{2})-(\d{2})$/
 
@@ -235,10 +238,20 @@ export async function GET(req: NextRequest) {
             // arquivo fica perdido pra sempre na primeira falha de rede.
             const { data: existing } = await supabase
               .from('drive_imports')
-              .select('status')
+              .select('status, reason, created_at')
               .eq('drive_json_file_id', jsonFile.id)
               .maybeSingle()
-            if (!existing || existing.status === 'imported' || existing.status === 'skipped') continue
+            if (!existing || existing.status === 'imported') continue
+            if (existing.status === 'skipped') {
+              // "Arquivo não encontrado na pasta" costuma ser só o vídeo que
+              // ainda não terminou de subir (ou o nome no .json corrigido
+              // depois): tenta de novo por alguns dias. Os outros motivos
+              // (tipo inválido, legenda vazia) continuam pulados de vez.
+              const retriable =
+                /não encontrado na pasta/i.test(existing.reason ?? '') &&
+                Date.now() - new Date(existing.created_at).getTime() < SKIP_RETRY_MS
+              if (!retriable) continue
+            }
             await supabase
               .from('drive_imports')
               .update({ status: 'processing', reason: null })
