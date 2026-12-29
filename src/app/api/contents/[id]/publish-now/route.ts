@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
+import { postContentToTikTok, shouldAutoPostToTikTok } from '@/lib/tiktok-publish'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getMetaToken } from '@/lib/meta-token'
 import { cleanupAfterPublish } from '@/lib/cleanup-media'
@@ -643,8 +644,28 @@ export async function POST(
   const igFullyOk = !igExpected || (!!igPostId && !igError)
   // Google: se tentou e falhou, mantém o arquivo para o retry (publicado/ignorado liberam)
   const gbpFullyOk = gbp.status !== 'failed'
+  const canCleanup = fbFullyOk && igFullyOk && gbpFullyOk
   let cleaned = 0
-  if (fbFullyOk && igFullyOk && gbpFullyOk) {
+
+  // TikTok automático: reel de cliente com TikTok conectado vai junto, sem
+  // apertar botão. Roda depois da resposta (o cron não espera os ~2 min do envio)
+  // e, por isso, a limpeza do vídeo re-hospedado também espera: o TikTok ainda
+  // precisa baixar essa cópia. Falha do TikTok nunca afeta Instagram/Facebook —
+  // o erro fica em tiktok_publish_error e aparece na tela do post.
+  const tiktokAuto = !isStory && type === 'reel' && (await shouldAutoPostToTikTok(contentId).catch(() => false))
+  if (tiktokAuto) {
+    after(async () => {
+      try {
+        const res = await postContentToTikTok(contentId, { mode: 'direct', auto: true })
+        console.log(`[publish-now] TikTok ${contentId}:`, JSON.stringify(res.body))
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e)
+        console.error(`[publish-now] TikTok ${contentId} falhou:`, msg)
+        await supabase.from('contents').update({ tiktok_status: 'FAILED', tiktok_publish_error: msg }).eq('id', contentId)
+      }
+      if (canCleanup) await cleanupAfterPublish(contentId, supabase)
+    })
+  } else if (canCleanup) {
     const { removed } = await cleanupAfterPublish(contentId, supabase)
     cleaned = removed
   }
